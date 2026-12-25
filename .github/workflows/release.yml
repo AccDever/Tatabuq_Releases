@@ -1,0 +1,21 @@
+# ينشئ إصداراً من app.asar كلما تغيّر الملف VERSION؛ البرنامج يجلب آخر إصدار من صفحة Releases.
+name: release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION, .github/workflows/release.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          get() { gh api -H 'Accept: application/vnd.github.raw' "repos/$R/contents/$1?ref=$GITHUB_SHA" > "$1"; }
+          get VERSION; get NOTES.md; get app.asar
+          V=$(tr -d '[:space:]' < VERSION)
+          gh release view "v$V" -R "$R" >/dev/null 2>&1 && { echo "v$V موجود"; exit 0; }
+          gh release create "v$V" app.asar -R "$R" --target main -t "الإصدار $V" -F NOTES.md
